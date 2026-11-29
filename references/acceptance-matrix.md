@@ -5,6 +5,9 @@ A portable package is only accepted when each row has an observed result. Do not
 | Area | Pass criterion | Suggested evidence |
 |---|---|---|
 | Complete payload | Node, pnpm, DSH CLI and Desktop exist; bootstrap is not required on the target | File inventory and target bootstrap exit code |
+| Source provenance | Patch applies only to pristine pinned kernel; all changed files match the documented version and recoverable backups exist | `git apply --check`, installer dry run/apply and hashes |
+| Source privacy | No credentials, sessions, browser data, local user/build paths, dependency trees, runtime payloads or private skills are tracked | `Test-SourceTree.ps1`, staged diff review and GitHub tree audit |
+| Shell manifest | Local shell hashes/counts refreshed after complete payload; user tools restored and recorded as local drift | `clean-ship refresh` output and manifest diff |
 | Host independence | System Node, npm, dsh, PowerShell, Git, Bash, Python and .NET removed from test PATH; tools resolve inside the portable root | Process paths and `where`/Get-Command output |
 | PowerShell | Kernel scripts run under bundled PowerShell 7; no host WindowsPowerShell path | `pwsh` version, script parser and launcher logs |
 | Shell tools | Git and Bash execute; Bash inherits portable PATH | `git --version`, `bash -c` output |

@@ -1,0 +1,193 @@
+diff --git a/dsh-portable.ps1 b/dsh-portable.ps1
+index c6843c0..8adaeda 100644
+--- a/dsh-portable.ps1
++++ b/dsh-portable.ps1
+@@ -1533,12 +1533,11 @@ function Bootstrap-App {
+   if (Have-App) { Say ('  app：已有 ' + (AppVersion) + '，跳过'); return }
+   $pnpm = Join-Path $Root 'runtime\pnpm\dist\pnpm.mjs'
+   if (-not (Test-Path -LiteralPath $pnpm)) { throw '缺少 pnpm，无法安装 app（先看上面 pnpm 那一步的失败原因）' }
+-  # 离线时 node 只往 stderr 写、stdout 是空的；先收集原始输出再判空，
+-  # 否则 $null.Trim() 会先抛"不能对 Null 值表达式调用方法"，"可能没联网"这条提示永远走不到。
+-  $rawVersion = & $Node -e "fetch('https://registry.npmjs.org/@deepseek-ai%2Fdsh/latest').then(r=>r.json()).then(j=>console.log(j.version)).catch(e=>{console.error(e.message);process.exit(1)})" 2>&1
+-  $versionExit = $LASTEXITCODE
+-  $latest = (@($rawVersion) -join ' ').Trim()
+-  if ($versionExit -ne 0 -or -not $latest) { throw ('无法查询 npm 上的官方版本（可能没联网）：' + $latest) }
++  # Local portable build: bootstrap the app version paired with this shell snapshot.
++  # Manual update-app still uses the upstream update channel; bootstrap must not drift to latest.
++  $snapshot = Json (Join-Path $Root 'version.json')
++  $latest = if ($snapshot -and $snapshot.dshVersion) { [string]$snapshot.dshVersion } else { '' }
++  if (-not $latest) { throw 'version.json 缺少 dshVersion，无法按配套快照安装 app' }
+   Say ("app：安装官方 @deepseek-ai/dsh@" + $latest + "（含 Office 引擎，解包后约 400 MB，慢在这一步）")
+   # 两个坑：
+   #   1) exFAT 不支持软链 → 必须 --config.node-linker=hoisted（默认 isolated 会在 symlinkAllModules 处 EISDIR）
+diff --git a/env.cmd b/env.cmd
+index 9493965..7f750da 100644
+--- a/env.cmd
++++ b/env.cmd
+@@ -1,4 +1,8 @@
+ @echo off
++rem Allow direct invocation while keeping launchers able to provide an explicit root.
++if not defined ROOT set "ROOT=%~dp0"
++for %%I in ("%ROOT%.") do set "ROOT=%%~fI"
++if not "%ROOT:~-1%"=="\" set "ROOT=%ROOT%\"
+ rem --- Hack3rX-Harness portable environment (all paths relative to this folder) ---
+ rem Keep this file pure ASCII (cmd.exe parses it with the OEM code page).
+ rem
+@@ -10,8 +14,14 @@ rem we know about; our own DSH_PORTABLE_* switches are left alone on purpose.
+ for %%V in (DSH_HOME DSH_AGENTS_HOME DSH_PROFILE DSH_SESSION_ID DSH_WORKSPACE DSH_STORAGE DSH_CONFIG DSH_LOG_LEVEL DSH_DEBUG DSH_NO_UPDATE_CHECK DSH_PERMISSION_MODE DSH_FS_PROFILE DSH_FS_FORMAT DSH_FS_DRIVE DSH_PNPM_IMPORT_METHOD DSH_PNPM_STORE DSH_STAGE) do set "%%V="
+ rem prevent Electron being mistaken for node when launched from inside a dsh session
+ set "ELECTRON_RUN_AS_NODE="
++rem Child-process-only profile redirection: no setx, registry, or host configuration changes.
++set "HOME=%ROOT%home"
++set "APPDATA=%ROOT%home\AppData\Roaming"
++set "LOCALAPPDATA=%ROOT%home\AppData\Local"
++set "XDG_CONFIG_HOME=%ROOT%home\.config"
++set "XDG_CACHE_HOME=%ROOT%cache\xdg"
+ set "DSH_HOME=%ROOT%home"
+-set "DSH_AGENTS_HOME=%ROOT%agents"
++set "DSH_AGENTS_HOME=%ROOT%.agents"
+ set "npm_config_cache=%ROOT%cache\npm"
+ set "npm_config_userconfig=%ROOT%cache\npmrc"
+ rem Everything the shell writes stays inside this folder: portability first.
+@@ -19,11 +29,41 @@ rem (the old layout kept the pnpm store under the host profile; that is gone for
+ set "DSH_PNPM_STORE=%ROOT%cache\pnpm-store"
+ set "npm_config_store_dir=%DSH_PNPM_STORE%"
+ set "PNPM_HOME=%ROOT%cache\pnpm-home"
++rem Bundled PowerShell, Git/Bash, Python venv, and .NET SDK.
++set "DSH_POWERSHELL=%ROOT%runtime\powershell\pwsh.exe"
++set "DSH_BASH=%ROOT%runtime\git\usr\bin\bash.exe"
++set "MSYS2_PATH_TYPE=inherit"
++set "GIT_CONFIG_NOSYSTEM=1"
++set "GIT_CONFIG_GLOBAL=%ROOT%home\.gitconfig"
++set "VIRTUAL_ENV=%ROOT%runtime\python-venv"
++set "PYTHONHOME="
++set "PYTHONPATH="
++set "PYTHONNOUSERSITE=1"
++set "PYTHONUTF8=1"
++set "PIP_CACHE_DIR=%ROOT%cache\pip"
++set "PIP_CONFIG_FILE=%ROOT%portable-config\pip.ini"
++set "DOTNET_ROOT=%ROOT%runtime\dotnet"
++set "DOTNET_CLI_HOME=%ROOT%home"
++set "DOTNET_SKIP_FIRST_TIME_EXPERIENCE=1"
++set "DOTNET_CLI_TELEMETRY_OPTOUT=1"
++set "DOTNET_NOLOGO=1"
++set "NUGET_PACKAGES=%ROOT%cache\nuget-packages"
++set "NUGET_HTTP_CACHE_PATH=%ROOT%cache\nuget-http"
++set "NUGET_PLUGINS_CACHE_PATH=%ROOT%cache\nuget-plugins"
++set "POWERSHELL_TELEMETRY_OPTOUT=1"
++set "POWERSHELL_UPDATECHECK=Off"
++if not defined DSH_PORTABLE_NO_UPDATE_CHECK set "DSH_PORTABLE_NO_UPDATE_CHECK=1"
++if not defined DSH_TELEMETRY_DISABLED set "DSH_TELEMETRY_DISABLED=1"
+ rem short-prefix staging for app/plugin installs (still inside the folder)
+ set "DSH_STAGE=%ROOT%tmp\build"
++set "DSH_PORTABLE_WORKSPACE_ROOT=%ROOT%workspace"
+ set "TMP=%ROOT%tmp"
+ set "TEMP=%ROOT%tmp"
+ if not exist "%ROOT%tmp" mkdir "%ROOT%tmp" >nul 2>nul
++if not exist "%ROOT%cache" mkdir "%ROOT%cache" >nul 2>nul
++if not exist "%ROOT%workspace" mkdir "%ROOT%workspace" >nul 2>nul
++if exist "%ROOT%runtime\python\python.exe" if exist "%ROOT%portable-tools\repair_python.py" "%ROOT%runtime\python\python.exe" -I "%ROOT%portable-tools\repair_python.py" "%ROOT%runtime\python" "%VIRTUAL_ENV%"
++if errorlevel 1 echo [WARN] Portable Python venv repair failed; use python -m pip for diagnostics.
+ rem --- filesystem profile ---------------------------------------------------------
+ rem NTFS/ReFS -> native (official workspace-write sandbox, default pnpm import method)
+ rem anything else (exFAT/FAT32/UNC) -> compat (no ACL sandbox, pnpm imports by copy)
+@@ -33,7 +73,7 @@ set "FSSER="
+ if exist "%ROOT%tmp\fs-drive.txt" for /f "usebackq tokens=1,2 delims=|" %%A in ("%ROOT%tmp\fs-drive.txt") do (set "FSDRV=%%A" & set "FSSER=%%B")
+ if not exist "%ROOT%tmp\fs-profile.cmd" goto dsh_fs_need_detect
+ if /i not "%FSDRV%"=="%ROOT:~0,1%" goto dsh_fs_need_detect
+-rem ????????????/??????????????????????????????
++rem Re-check the volume serial when the same drive letter is reused.
+ set "CURSER="
+ if "%ROOT:~1,1%"==":" for /f "tokens=5" %%S in ('fsutil fsinfo volumeinfo "%ROOT:~0,1%:" 2^>nul ^| findstr /i "Serial"') do set "CURSER=%%S"
+ if defined FSSER if defined CURSER if /i not "%FSSER%"=="%CURSER%" goto dsh_fs_need_detect
+@@ -47,13 +87,13 @@ if not defined DSH_PERMISSION_MODE set "DSH_PERMISSION_MODE=danger-full-access"
+ if not defined DSH_PNPM_IMPORT_METHOD set "DSH_PNPM_IMPORT_METHOD=copy"
+ rem only prepend once: every start-*.cmd calls this file again, and repeated prepends
+ rem would grow PATH until it hits the 8191-character limit
+-if not defined DSH_PORTABLE_PATH_DONE set "PATH=%ROOT%runtime\node\bin;%ROOT%runtime\pnpm\bin;%ROOT%runtime\vcredist;%PATH%"
++if not defined DSH_PORTABLE_PATH_DONE set "PATH=%ROOT%;%ROOT%portable-tools;%VIRTUAL_ENV%\Scripts;%ROOT%runtime\python;%ROOT%runtime\dotnet;%ROOT%runtime\powershell;%ROOT%runtime\git\cmd;%ROOT%runtime\git\bin;%ROOT%runtime\git\usr\bin;%ROOT%runtime\node\bin;%ROOT%runtime\pnpm\bin;%ROOT%runtime\vcredist;%PATH%"
+ set "DSH_PORTABLE_PATH_DONE=1"
+ goto :eof
+ 
+ :dsh_fs_detect
+-rem no PowerShell (very old or trimmed Windows): fall back to compat, retry next launch
+-if not exist "%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" goto :eof
+-powershell -NoLogo -NoProfile -ExecutionPolicy Bypass -File "%ROOT%tools\fs-profile.ps1" -Root "%ROOT%." -Quiet >nul 2>nul
++rem Missing bundled PowerShell: fall back to compat and retry after the runtime is restored.
++if not exist "%DSH_POWERSHELL%" goto :eof
++"%DSH_POWERSHELL%" -NoLogo -NoProfile -ExecutionPolicy Bypass -File "%ROOT%tools\fs-profile.ps1" -Root "%ROOT%." -Quiet >nul 2>nul
+ if not exist "%ROOT%tmp\fs-profile.cmd" del "%ROOT%tmp\fs-drive.txt" >nul 2>nul
+ goto :eof
+\ No newline at end of file
+diff --git a/home/cordis.patch.yml b/home/cordis.patch.yml
+index fd9a740..8504fe8 100644
+--- a/home/cordis.patch.yml
++++ b/home/cordis.patch.yml
+@@ -1,3 +1,17 @@
++# --- portable runtime pin (shared by web and desktop) ---
++# Bind DSH's PowerShell executor to the bundled runtime, not a host installation.
++- id: pwsh-sandbox
++  name: "@deepseek-ai/dsh-pwsh-sandbox"
++  config:
++    pwshPath: !!js process.env.DSH_POWERSHELL
++- id: product-analytics
++  name: "@deepseek-ai/dsh-client-product-analytics"
++  config:
++    enabled: false
++- id: workspace-controller
++  name: "@deepseek-ai/dsh-api-workspace-controller"
++  config:
++    documentsDirectory: !!js process.env.DSH_PORTABLE_WORKSPACE_ROOT
+ # --- dsh-skin managed (auto-generated; do not edit) ---
+ - id: ui-skin-orca-link
+   disabled: false
+diff --git a/preflight.cmd b/preflight.cmd
+index b998e3d..2ef3769 100644
+--- a/preflight.cmd
++++ b/preflight.cmd
+@@ -3,13 +3,12 @@ chcp 65001 >nul 2>nul
+ setlocal
+ set "ROOT=%~dp0"
+ call "%ROOT%env.cmd"
+-rem Everything else (tar / 7z / robocopy / curl) is detected at run time and has a fallback;
+-rem PowerShell is the only thing that cannot be substituted, so check it first and say so plainly.
+-if not exist "%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" (
++rem PowerShell is bundled; do not require the host Windows PowerShell feature.
++if not exist "%ROOT%runtime\powershell\pwsh.exe" (
+   echo.
+-  echo   [X] Windows PowerShell is missing on this machine, so this portable shell cannot run.
+-  echo       Expected at %%SystemRoot%%\System32\WindowsPowerShell\v1.0\powershell.exe
+-  echo       Any Windows 7 SP1 or later ships it by default; re-enable the Windows PowerShell feature.
++  echo   [X] The bundled PowerShell runtime is missing.
++  echo       Expected at %%ROOT%%runtime\powershell\pwsh.exe
++  echo       Restore the complete portable package before starting again.
+   echo.
+   pause
+   exit /b 1
+@@ -40,6 +39,7 @@ rem --- update check FIRST, so the self-check below can show "current version /
+ rem     Real check every launch (no cache replay). --brief: 10s x 2. --quiet-fail: failure is recorded
+ rem     for [11] instead of printing a scary line before the self-check. ---
+ set "UPD="
++if defined DSH_PORTABLE_NO_UPDATE_CHECK goto :dsh_selfcheck
+ if not exist "%ROOT%tools\shell-update.mjs" goto :dsh_selfcheck
+ "%ROOT%runtime\node\bin\node.exe" "%ROOT%tools\shell-update.mjs" check --cached 0 --brief --quiet-fail
+ set "UPD=%ERRORLEVEL%"
+diff --git a/tools/verify-shell.mjs b/tools/verify-shell.mjs
+index 3139fc9..4528763 100644
+--- a/tools/verify-shell.mjs
++++ b/tools/verify-shell.mjs
+@@ -392,7 +392,13 @@ check('便携脚本不再用 LOCALAPPDATA 拼 store/stage 路径（根目录 + t
+   walk(join(ROOT, 'tools'), 'tools/')
+   // 只豁免"清理子进程继承的环境变量名清单"这一种写法：里面是变量名，不是路径拼接。
+   // 纯注释行（rem / # / // / *）提到 old %LOCALAPPDATA% 属于说明文字，天然不算（见下面 commented 计数）。
+-  const ALLOW = [{ file: 'tools/shell-update.mjs', re: /^\s*for \(const k of \[[^\]]*LOCALAPPDATA/i }]
++  // Local enhancement: env.cmd redirects the child LOCALAPPDATA into the portable root.
++  // That is the opposite of composing a store/stage path from the host profile, so allow
++  // only this exact assignment; any other use in env.cmd still fails.
++  const ALLOW = [
++    { file: 'tools/shell-update.mjs', re: /^\s*for \(const k of \[[^\]]*LOCALAPPDATA/i },
++    { file: 'env.cmd', re: /^\s*set "LOCALAPPDATA=%ROOT%home\\AppData\\Local"\s*$/i },
++  ]
+   const hits = []
+   let allowed = 0
+   let commented = 0
