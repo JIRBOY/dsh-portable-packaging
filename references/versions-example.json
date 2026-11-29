@@ -1,5 +1,5 @@
 {
-  "note": "Example versions from a verified build on 2026-11-06. This is not a compatibility promise; resolve current official versions and checksums at build time.",
+  "note": "Example versions from a verified build checked on 2026-11-29. This is not a compatibility promise; resolve current official versions and checksums at build time.",
   "target": "windows-x64",
   "kernel": {
     "tag": "v0.4.3",
@@ -16,12 +16,19 @@
     "url": "https://registry.npmjs.org/pnpm/-/pnpm-11.28.5.tgz"
   },
   "dsh": {
-    "version": "0.2.1-rc.5",
-    "url": "https://registry.npmjs.org/@deepseek-ai/dsh/0.2.1-rc.5"
+    "version": "0.2.2-rc.5",
+    "url": "https://registry.npmjs.org/@deepseek-ai/dsh/0.2.2-rc.5",
+    "integrity": "sha512-cNbp12tLYLUTXaVli7zwwMjzmmEVCD1PRldg4oKtXM4+lFYckcaliMS2PU/FoThB4iAN/fKOSID0nrtRZU4Gjw==",
+    "channel": "latest",
+    "verifiedAt": "2026-11-29"
   },
   "desktop": {
-    "version": "0.2.2-rc.1",
-    "channel": "nightly"
+    "version": "0.2.2-rc.5",
+    "channel": "nightly feed resolving to stable origin",
+    "bytes": 299594368,
+    "sha512Base64": "fuoQRNZstCSpgmXpmrUrEtx4+dQ0VJg0zkBtMBFqP8E772upeG6Wx3aR+3D2mD57QGCqa+S7u8h5l1x1l6SxIg==",
+    "releaseDate": "2026-11-18T10:15:27.912Z",
+    "url": "https://download.deepseek.com/dsh-desk/bin/win-x64/stable/deepseek-harness-0.2.2-rc.5-win-x64.exe"
   },
   "powershell": {
     "version": "7.6.9",

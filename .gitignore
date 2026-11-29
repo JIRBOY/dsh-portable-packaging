@@ -9,6 +9,19 @@ cache/
 tmp/
 logs/
 shell-profile/
+*.log
+*.overlay-backup-*/
+
+# Generated portable payload and dependency trees (never publish these)
+app/
+desktop/
+runtime/
+.agents/
+workspace/
+home/profiles/*/node_modules/
+**/*.asar
+**/*.asar.unpacked/
+**/node_modules/.pnpm/
 
 # User data and secrets
 .env
@@ -20,6 +33,9 @@ storages/
 home/.credentials.yaml
 home/sessions/
 home/storages/
+**/Cookies
+**/Local State
+**/Trust Tokens
 **/id_rsa
 **/id_ed25519
 **/*.pem

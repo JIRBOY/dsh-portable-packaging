@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "builtAt": "YYYY-MM-DD",
+  "target": "windows-x64",
+  "kernel": {
+    "name": "DSH-Portable-Kernel",
+    "tag": "v0.4.3",
+    "commit": "38c0b12320a0d6287a32462647c7ef8490ca0986",
+    "sourceArchiveSha256": "06d3a72ebcea65e920be402a03ff38bc24ba9880824ae152d05c5085924e744e",
+    "source": "https://github.com/Blue-Seventeen/DSH-Portable-Kernel/tree/v0.4.3",
+    "tagSignatureVerified": false
+  },
+  "node": {
+    "version": "24.21.0",
+    "artifact": "node-v24.21.0-win-x64.zip",
+    "bytes": 37618919,
+    "sha256": "158f7685b44de51f6c0df1d153526cbcd3e1bc739a8dfc607721cef75de9e541",
+    "verification": "compare against the official SHASUMS256.txt at build time",
+    "source": "https://nodejs.org/dist/v24.21.0/"
+  },
+  "pnpm": {
+    "version": "11.28.5",
+    "verification": "resolve and record npm integrity metadata at build time",
+    "source": "https://registry.npmjs.org/pnpm/11.28.5"
+  },
+  "dsh": {
+    "version": "PLACEHOLDER",
+    "verification": "pin the exact npm version in kernel version.json and record registry integrity",
+    "source": "https://registry.npmjs.org/@deepseek-ai/dsh"
+  },
+  "desktop": {
+    "version": "PLACEHOLDER",
+    "channel": "official desktop feed",
+    "verification": "verify the official manifest size and SHA-512 before extraction",
+    "source": "https://download.deepseek.com/dsh-desk/feeds/win-x64/"
+  },
+  "powershell": {
+    "version": "7.6.9",
+    "artifact": "PowerShell-7.6.9-win-x64.zip",
+    "bytes": 109620855,
+    "sha256": "ce7484804c0f0ad4dda10c958e71acdaf7eebfb22505c1b480f89e0e9f1da94d",
+    "source": "https://github.com/PowerShell/PowerShell/releases/tag/v7.6.9"
+  },
+  "gitBash": {
+    "gitVersion": "2.56.0.windows.4",
+    "bashVersion": "5.3.15",
+    "artifact": "MinGit-2.56.0.4-64-bit.zip",
+    "bytes": 39846926,
+    "sha256": "e3bf78351fe777fba47ddee5950082f8a98bb0f02604fdc7ba3ee2cb68ffa877",
+    "source": "https://github.com/git-for-windows/git/releases/tag/v2.56.0.windows.4"
+  },
+  "python": {
+    "version": "3.13.17",
+    "artifact": "python.3.13.17.nupkg",
+    "sha256": "dce409744b088f94c6e37ba41f8100c384c27e029e843237364c602d30d475e5",
+    "source": "https://api.nuget.org/v3-flatcontainer/python/3.13.17/python.3.13.17.nupkg"
+  },
+  "dotnet": {
+    "sdkVersion": "10.0.403",
+    "channel": "10.0 LTS",
+    "artifact": "dotnet-sdk-10.0.403-win-x64.zip",
+    "source": "https://dotnet.microsoft.com/download/dotnet/10.0"
+  },
+  "notes": "Sanitized example only. Replace placeholders, resolve the current paired DSH/Desktop versions, record every checksum actually verified, and omit machine names, usernames and local paths."
+}

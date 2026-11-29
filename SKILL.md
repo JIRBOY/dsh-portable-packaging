@@ -30,7 +30,14 @@ The target is Windows 10 22H2 or Windows 11 x64. The build machine needs network
 - Extract into an empty staging directory. Read the bootstrap, environment, launcher, download and lifecycle scripts before execution.
 - Keep source archives and downloads outside the final release.
 
-### 2. Bootstrap official layers
+### 2. Apply the portable source overlay
+
+- Keep the upstream tree pristine and pinned. Review `patches/kernel-v0.4.3/README.md` and the full patch before applying it.
+- Add the bundled PowerShell runtime first; the patched preflight intentionally refuses to run without it.
+- Preview `scripts/Install-PortableOverlay.ps1 -KernelRoot <root>`, then apply with `-Apply`. The script validates upstream hashes, writes recoverable originals and copies only text source files from `overlay/`.
+- Do not force a version-pinned patch onto a later kernel. Rebase it deliberately and repeat verification.
+
+### 3. Bootstrap official layers
 
 Run the upstream bootstrap on a networked build machine. It must produce:
 
@@ -42,7 +49,7 @@ Run the upstream bootstrap on a networked build machine. It must produce:
 
 Prefer the app version paired with the kernel snapshot. Record the actual versions and checksums when a channel such as `latest` or `nightly` is used.
 
-### 3. Add the portable toolchain
+### 4. Add the portable toolchain
 
 Use official Windows x64 artifacts with published checksums or Authenticode signatures:
 
@@ -52,13 +59,13 @@ Use official Windows x64 artifacts with published checksums or Authenticode sign
 - .NET SDK with `DOTNET_ROOT`, `DOTNET_CLI_HOME`, NuGet package and HTTP caches.
 - Do not depend on host PATH ordering for any of these tools.
 
-### 4. Construct the child environment
+### 5. Construct the child environment
 
 Set HOME and DSH/application data roots, `APPDATA`/`LOCALAPPDATA` where required, temporary directories, DSH home, agent home, workspace, package caches and tool-specific caches. Prepend all bundled runtime directories.
 
 Keep `USERPROFILE` at the host value. Test with a local input method and confirm that personal dictionaries or statistics do not appear under the portable root.
 
-### 5. Patch only necessary DSH behavior
+### 6. Patch only necessary DSH behavior
 
 - Bind the PowerShell executor to the bundled `pwshPath`. PATH alone is insufficient because DSH probes well-known host locations first.
 - Set the workspace controller's `documentsDirectory` to a portable `workspace` root; otherwise the default workspace may be created under host Documents.
@@ -66,11 +73,11 @@ Keep `USERPROFILE` at the host value. Test with a local input method and confirm
 - Patch optional components that hardcode host Windows PowerShell paths.
 - Preserve upstream launchers, diagnostics, verify and rollback code.
 
-### 6. Add skills and workspace
+### 7. Add skills and workspace
 
 Copy only reviewed skills. Exclude VCS history, dependency trees, caches and credential-like files. Validate top-level `SKILL.md`, kebab-case names, YAML frontmatter and non-empty descriptions. Keep original incompatible skills unchanged and report them instead of silently renaming them.
 
-### 7. Normalize links and shims
+### 8. Normalize links and shims
 
 1. Enumerate reparse points.
 2. Use `scripts/Materialize-ReparsePoints.ps1` to copy link targets into real directories, or rebuild with a copy-only layout.
@@ -80,17 +87,19 @@ Copy only reviewed skills. Exclude VCS history, dependency trees, caches and cre
 
 Test `pnpm list --depth 0` and execute at least one relative shim.
 
-### 8. Optional C# launcher
+### 9. Optional C# launcher
 
 `assets/Launcher.cs` is a WinForms WinExe that resolves either the portable root or a project root containing `release/DSH-Portable`. It starts Desktop through a separate Shell process and polls for the window instead of waiting on a redirected stdout pipe. Web, preflight and validation open in a separate console.
 
 Build with `scripts/Build-Launcher.ps1`; create an optional multi-size icon with `scripts/New-LauncherIcon.ps1`. The template targets Windows' built-in .NET Framework 4.8 and does not require an SDK on the target. Keep a `.cmd` fallback for systems where .NET Framework is disabled.
 
-### 9. Clean and verify
+### 10. Clean and verify
 
-- Remove test credentials, sessions, browser/IME profiles, shell profiles, crash output, `.bak` files and compile caches.
+- Remove test credentials, sessions, browser/IME profiles, shell profiles, crash output, `.bak` files and compile caches. Never destroy real user data merely to satisfy a generic cleaner.
 - Run `scripts/Test-PortableBundle.ps1 -Root <portable-root> -BuildPath <build-root>`.
-- Run upstream `doctor`, `verify` and `clean-ship verify`.
+- Run `scripts/Test-SourceTree.ps1` before publishing the source overlay.
+- Run version-appropriate upstream `doctor`, shell verification and `clean-ship verify`.
+- After the full payload exists, run `clean-ship refresh` to recalculate local hashes/counts; preserve and restore user-built-tool manifest entries.
 - Run the isolated toolchain validation, then repeat from a Chinese/space path and a different drive letter.
 - Record clean-machine, physical exFAT, login, model and online-plugin tests separately.
 
@@ -111,6 +120,10 @@ Build with `scripts/Build-Launcher.ps1`; create an optional multi-size icon with
 - `references/acceptance-matrix.md`: test matrix and evidence.
 - `references/security-and-licensing.md`: credentials, exFAT and licensing.
 - `references/versions-example.json`: public example versions; resolve current versions and hashes at build time.
+- `patches/kernel-v0.4.3/`: pinned actual source patch and upstream attribution.
+- `overlay/portable-tools/` and `overlay/portable-config/`: original portable source copied into a build.
+- `scripts/Install-PortableOverlay.ps1`: guarded dry-run/apply and recoverable backup.
+- `scripts/Test-SourceTree.ps1`: read-only privacy, dependency and payload audit.
 - `scripts/Test-PortableBundle.ps1`: read-only release checks.
 - `scripts/Materialize-ReparsePoints.ps1`: materialize link targets.
 - `scripts/New-LauncherIcon.ps1`: local multi-size icon generation.
@@ -118,4 +131,4 @@ Build with `scripts/Build-Launcher.ps1`; create an optional multi-size icon with
 
 ## Distribution boundary
 
-Do not place official third-party binaries, application icons, credentials or a user's private skill library in this open-source repository unless the relevant license permits it. This repository contains the method and original tooling; each user builds the application payload locally.
+Do not place official third-party binaries, application icons, credentials, dependency trees, runtime caches or a user's private skill library in this open-source repository unless the relevant license permits it. This repository contains the method, the pinned upstream patch and original tooling; each user obtains and builds the application payload locally.

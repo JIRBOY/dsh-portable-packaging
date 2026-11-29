@@ -1,0 +1,19 @@
+# Generic rule first: later matching rules override it.
+* text=auto eol=lf
+
+# Patch files, batch scripts and PowerShell source are byte-sensitive.
+# Keep them from being normalized by Git on checkout. A patch file legitimately
+# contains context lines consisting of one space, so its whitespace check is off.
+*.patch -text whitespace=-blank-at-eol
+*.cmd -text whitespace=-blank-at-eol
+*.bat -text whitespace=-blank-at-eol
+*.ps1 -text whitespace=-blank-at-eol
+
+*.mjs text eol=lf
+*.js text eol=lf
+*.json text eol=lf
+*.yaml text eol=lf
+*.yml text eol=lf
+*.md text eol=lf
+*.py text eol=lf
+*.cs text eol=lf
