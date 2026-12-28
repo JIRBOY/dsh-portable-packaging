@@ -46,9 +46,24 @@ namespace DshPortableLauncher
                     return;
                 }
 
-                Application.EnableVisualStyles();
-                Application.SetCompatibleTextRenderingDefault(false);
-                Application.Run(new LauncherForm(root));
+                // 无参数：直接启动桌面版，不显示选择窗体。
+                // 桌面窗口出现后启动器静默退出；失败时给出日志路径和 form 入口提示。
+                if (Commands.StartDesktop(root))
+                {
+                    Environment.Exit(0);
+                    return;
+                }
+
+                MessageBox.Show(
+                    "没有检测到桌面窗口。\r\n\r\n" +
+                    "请检查：\r\n" +
+                    Path.Combine(root, "logs", "desktop-console.log") + "\r\n\r\n" +
+                    "如需 Web 版、预检或自检，可运行：\r\n" +
+                    "DeepSeekHarness.exe form",
+                    "DeepSeek Harness 便携版",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+                Environment.Exit(1);
             }
             catch (Exception error)
             {
@@ -91,6 +106,13 @@ namespace DshPortableLauncher
             if (mode == "menu")
             {
                 Commands.StartVisible(root, Path.Combine(root, "preflight.cmd"), "");
+                Environment.Exit(0);
+            }
+            if (mode == "form" || mode == "--form")
+            {
+                Application.EnableVisualStyles();
+                Application.SetCompatibleTextRenderingDefault(false);
+                Application.Run(new LauncherForm(root));
                 Environment.Exit(0);
             }
             Environment.Exit(2);
@@ -144,7 +166,7 @@ namespace DshPortableLauncher
 
             string desktopPrefix = Path.Combine(root, "desktop") + "\\";
             bool processSeen = false;
-            for (int attempt = 0; attempt < 120; attempt++)
+            for (int attempt = 0; attempt < 180; attempt++)
             {
                 System.Threading.Thread.Sleep(500);
                 Process[] candidates = Process.GetProcessesByName("DeepSeek Harness");
