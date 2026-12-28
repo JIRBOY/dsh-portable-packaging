@@ -172,22 +172,3 @@ index b998e3d..2ef3769 100644
  if not exist "%ROOT%tools\shell-update.mjs" goto :dsh_selfcheck
  "%ROOT%runtime\node\bin\node.exe" "%ROOT%tools\shell-update.mjs" check --cached 0 --brief --quiet-fail
  set "UPD=%ERRORLEVEL%"
-diff --git a/tools/verify-shell.mjs b/tools/verify-shell.mjs
-index 3139fc9..4528763 100644
---- a/tools/verify-shell.mjs
-+++ b/tools/verify-shell.mjs
-@@ -392,7 +392,13 @@ check('便携脚本不再用 LOCALAPPDATA 拼 store/stage 路径（根目录 + t
-   walk(join(ROOT, 'tools'), 'tools/')
-   // 只豁免"清理子进程继承的环境变量名清单"这一种写法：里面是变量名，不是路径拼接。
-   // 纯注释行（rem / # / // / *）提到 old %LOCALAPPDATA% 属于说明文字，天然不算（见下面 commented 计数）。
--  const ALLOW = [{ file: 'tools/shell-update.mjs', re: /^\s*for \(const k of \[[^\]]*LOCALAPPDATA/i }]
-+  // Local enhancement: env.cmd redirects the child LOCALAPPDATA into the portable root.
-+  // That is the opposite of composing a store/stage path from the host profile, so allow
-+  // only this exact assignment; any other use in env.cmd still fails.
-+  const ALLOW = [
-+    { file: 'tools/shell-update.mjs', re: /^\s*for \(const k of \[[^\]]*LOCALAPPDATA/i },
-+    { file: 'env.cmd', re: /^\s*set "LOCALAPPDATA=%ROOT%home\\AppData\\Local"\s*$/i },
-+  ]
-   const hits = []
-   let allowed = 0
-   let commented = 0

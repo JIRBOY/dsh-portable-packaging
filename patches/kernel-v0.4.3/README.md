@@ -8,7 +8,7 @@ This patch applies the portable-runtime changes used by the verified Windows x64
 | Upstream commit | `38c0b12320a0d6287a32462647c7ef8490ca0986` |
 | Source archive SHA-256 | `06d3a72ebcea65e920be402a03ff38bc24ba9880824ae152d05c5085924e744e` |
 | Patch | `portable-enhancements.patch` |
-| Patch SHA-256 | `4dfa3e445370d3b2e9c95801c80ab2198c955be4ac7ac2d741f1229fe04d6110` |
+| Patch SHA-256 | `4fd5304751ec8b4a3eca1a9aceaa4dc5ce9a9e93521c2855a96f76cf69fbcf54` |
 | License of upstream portions | MIT, copy in `LICENSE.upstream` |
 
 The patch does not import the upstream tree or any dependency. It changes only:
@@ -16,8 +16,9 @@ The patch does not import the upstream tree or any dependency. It changes only:
 - `env.cmd` — child-only HOME/DSH/cache/temp redirection, bundled toolchain PATH, no `USERPROFILE` override, portable default workspace.
 - `preflight.cmd` — use the bundled PowerShell and honor disabled launch-time update checks.
 - `dsh-portable.ps1` — bootstrap the DSH version pinned by `version.json` instead of silently resolving `latest` at build time.
-- `tools/verify-shell.mjs` — allow only the exact in-package `LOCALAPPDATA` assignment in `env.cmd`.
 - `home/cordis.patch.yml` — bind the PowerShell executor, disable product analytics and put the default workspace under the portable root. The generic snapshot contains no personal theme selection.
+
+`tools/verify-shell.mjs` is intentionally owned by the independent `patches/dsh-0.4.0/verify-shell-1.89.1.patch`, so the two patches have disjoint file sets and can both be prechecked on a pristine tree.
 
 ## Apply
 
@@ -41,9 +42,10 @@ The installer refuses checksum-modified source files, a different kernel version
 
 ## Roll back
 
-The five patched files can be reversed in place:
+The five files touched by the combined overlays can be reversed in place, DSH runtime patch first:
 
 ```powershell
+git apply -R --whitespace=error patches/dsh-0.4.0/verify-shell-1.89.1.patch
 git apply -R --whitespace=error patches/kernel-v0.4.3/portable-enhancements.patch
 ```
 

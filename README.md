@@ -35,7 +35,7 @@ The launcher template targets the .NET Framework 4.8 included with Windows 10 22
    pwsh -File scripts/Install-PortableOverlay.ps1 -KernelRoot <kernel-root> -Apply
    ```
 
-   The installer checks that all five patched files still match the pinned upstream hashes, defaults to a dry run, and keeps recoverable originals in a sibling backup directory.
+   The installer checks that all five patched files still match the pinned upstream hashes, prechecks both the kernel and DSH 0.4.0 verifier patches, defaults to a dry run, and keeps recoverable originals in a sibling backup directory. It also installs the text-only runtime patch tools under `tools/`. See `patches/dsh-0.4.0/README.md` for the verified DSH/Desktop `0.4.0-rc.1` and dshmarket `1.89.1` adaptation.
 
 5. Bootstrap the official Node/pnpm/DSH/Desktop layers on the build machine, then add MinGit/Bash, Python and the .NET SDK from official verified artifacts. Never rely on host PATH ordering.
 6. Materialize pnpm links:
@@ -79,10 +79,16 @@ patches/
     portable-enhancements.patch
     README.md
     LICENSE.upstream
+  dsh-0.4.0/
+    verify-shell-1.89.1.patch
+    README.md
+    LICENSE.deepseek-harness.txt
+    LICENSE.dshmarket.txt
 overlay/
   README.md
   portable-tools/       # text source copied into the kernel build
   portable-config/      # pip/NuGet config, Python lock, sanitized manifest example
+  tools/                # DSH runtime patches, shared-plugin logic and self-tests
 references/
   build-playbook.md
   acceptance-matrix.md

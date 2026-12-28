@@ -11,12 +11,12 @@
     "tagSignatureVerified": false
   },
   "node": {
-    "version": "24.21.0",
-    "artifact": "node-v24.21.0-win-x64.zip",
-    "bytes": 37618919,
-    "sha256": "158f7685b44de51f6c0df1d153526cbcd3e1bc739a8dfc607721cef75de9e541",
+    "version": "24.24.0",
+    "artifact": "node-v24.24.0-win-x64.zip",
+    "bytes": 37858374,
+    "sha256": "97cde0e6f2bfc44422cdb37ea507ca06f257b8bd70852ee532d44684e46561fc",
     "verification": "compare against the official SHASUMS256.txt at build time",
-    "source": "https://nodejs.org/dist/v24.21.0/"
+    "source": "https://nodejs.org/dist/v24.24.0/"
   },
   "pnpm": {
     "version": "11.28.5",

@@ -9,10 +9,12 @@ $ErrorActionPreference = 'Stop'
 $repoRoot = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..')).TrimEnd('\', '/')
 $target = [System.IO.Path]::GetFullPath($KernelRoot).TrimEnd('\', '/')
 $patch = Join-Path $repoRoot 'patches\kernel-v0.4.3\portable-enhancements.patch'
+$runtimePatch = Join-Path $repoRoot 'patches\dsh-0.4.0\verify-shell-1.89.1.patch'
 $overlay = Join-Path $repoRoot 'overlay'
 
 if (-not (Test-Path -LiteralPath $target -PathType Container)) { throw "KernelRoot does not exist: $target" }
 if (-not (Test-Path -LiteralPath $patch -PathType Leaf)) { throw "Patch is missing: $patch" }
+if (-not (Test-Path -LiteralPath $runtimePatch -PathType Leaf)) { throw "Runtime patch is missing: $runtimePatch" }
 if (-not (Test-Path -LiteralPath $overlay -PathType Container)) { throw "Overlay is missing: $overlay" }
 $targetPrefix = $target + [System.IO.Path]::DirectorySeparatorChar
 if ($target -eq $repoRoot -or $targetPrefix.StartsWith($repoRoot + [System.IO.Path]::DirectorySeparatorChar, [System.StringComparison]::OrdinalIgnoreCase)) {
@@ -49,10 +51,11 @@ foreach ($relative in $patchFiles) {
 
 # Only text source files are accepted. This also prevents a future accidental
 # commit from being copied into a build tree as an executable payload.
-$allowedExtensions = @('.cmd', '.ps1', '.py', '.txt', '.ini', '.json', '.config')
+$allowedExtensions = @('.cmd', '.ps1', '.py', '.txt', '.ini', '.json', '.config', '.mjs')
 $overlayFiles = @(
   Get-ChildItem -LiteralPath (Join-Path $overlay 'portable-tools') -Recurse -File -Force
   Get-ChildItem -LiteralPath (Join-Path $overlay 'portable-config') -Recurse -File -Force
+  Get-ChildItem -LiteralPath (Join-Path $overlay 'tools') -Recurse -File -Force
 )
 if (-not $overlayFiles.Count) { throw 'The overlay contains no files.' }
 foreach ($file in $overlayFiles) {
@@ -66,6 +69,7 @@ foreach ($file in $overlayFiles) {
 
 Write-Output "Kernel:  $target"
 Write-Output "Patch:   $patch"
+Write-Output "Runtime: $runtimePatch"
 Write-Output "Overlay: $($overlayFiles.Count) text files"
 foreach ($file in $overlayFiles) {
   Write-Output ("  " + $file.FullName.Substring($overlay.Length + 1))
@@ -73,6 +77,8 @@ foreach ($file in $overlayFiles) {
 
 & $git.Source -C $target apply --check --whitespace=error $patch
 if ($LASTEXITCODE -ne 0) { throw 'git apply --check failed; the target is not a clean, compatible v0.4.3 tree.' }
+& $git.Source -C $target apply --check --whitespace=error $runtimePatch
+if ($LASTEXITCODE -ne 0) { throw 'Runtime patch check failed; apply the kernel overlay to a clean v0.4.3 tree first.' }
 
 if (-not $Apply) {
   Write-Output ''
@@ -105,6 +111,10 @@ $copied = @()
 & $git.Source -C $target apply --whitespace=error $patch
 if ($LASTEXITCODE -ne 0) {
   throw "git apply failed. The pre-change files are recoverable from: $backup"
+}
+& $git.Source -C $target apply --whitespace=error $runtimePatch
+if ($LASTEXITCODE -ne 0) {
+  throw "Runtime patch failed after the kernel patch. The pre-change files are recoverable from: $backup"
 }
 
 # The patch itself is LF, while the .cmd files must remain CRLF. git apply may
@@ -145,12 +155,13 @@ $record = [ordered]@{
   appliedAt = (Get-Date).ToString('o')
   kernel = $target
   patch = 'portable-enhancements.patch'
+  runtimePatch = 'verify-shell-1.89.1.patch'
   patched = $patched
   overlay = $copied
 }
 $record | ConvertTo-Json -Depth 3 | Set-Content -LiteralPath (Join-Path $backup 'overlay-backup.json') -Encoding UTF8
 
 Write-Output ''
-Write-Output "Applied kernel patch and $($copied.Count) overlay files."
+Write-Output "Applied kernel patch, DSH 0.4.0 runtime patch, and $($copied.Count) overlay files."
 Write-Output "Recovery copy: $backup"
 Write-Output 'Next: bootstrap official dependencies on a networked build machine, then run its self-checks.'

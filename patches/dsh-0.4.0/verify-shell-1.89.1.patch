@@ -1,0 +1,61 @@
+diff --git a/tools/verify-shell.mjs b/tools/verify-shell.mjs
+index 3139fc9..22262d0 100644
+--- a/tools/verify-shell.mjs
++++ b/tools/verify-shell.mjs
+@@ -156,9 +156,10 @@ check('补丁状态: --check 报"已打"且 exit 0', () => {
+   const patch = run([join(ROOT, 'tools/patch-market.mjs'), '--check'])
+   add('补丁状态: --check 报"已打"且 exit 0', patch.code === 0 && /补丁：已打/.test(patch.out) && !/不完整/.test(patch.out), patch.out.trim())
+ })
+-check('补丁字面 55 处 = 54 调用点 + 1 定义（逐文件）', () => {
++check('补丁字面 62 处 + 模块根目录（dshmarket 1.89.1 逐文件）', () => {
+   const libDir = join(ROOT, 'home/profiles/node_modules/dshmarket/lib')
+-  const expect = { 'check.js': 6, 'hot.js': 3, 'install.js': 7, 'patch.js': 4, 'profile.js': 11, 'routes.js': 15, 'themes.js': 2, 'updates.js': 1, 'verify.js': 6 }
++  // 61 个包目录调用 + 1 个定义；热重载的 name ?? 'dshmarket' 使 routes.js 增至 18。
++  const expect = { 'check.js': 6, 'hot.js': 4, 'install.js': 8, 'patch.js': 4, 'profile.js': 12, 'routes.js': 18, 'themes.js': 3, 'updates.js': 1, 'verify.js': 6 }
+   let totalSites = 0
+   const badFiles = []
+   for (const [f, want] of Object.entries(expect)) {
+@@ -166,7 +167,10 @@ check('补丁字面 55 处 = 54 调用点 + 1 定义（逐文件）', () => {
+     totalSites += n
+     if (n !== want) badFiles.push(f + '=' + n + '(应 ' + want + ')')
+   }
+-  add('补丁字面 55 处 = 54 调用点 + 1 定义（逐文件）', totalSites === 55 && badFiles.length === 0, badFiles.length ? badFiles.join(', ') : totalSites + ' 处字面')
++  const modulesRootOk = /export function profileModulesDir\(/.test(read(join(libDir, 'profile.js')))
++    && /const notificationModulesDir = profileModulesDir\(activeProfileDir\);/.test(read(join(libDir, 'routes.js')))
++  if (!modulesRootOk) badFiles.push('profileModulesDir=helper 或通知监听路径未打')
++  add('补丁字面 62 处 + 模块根目录（dshmarket 1.89.1 逐文件）', totalSites === 62 && badFiles.length === 0, badFiles.length ? badFiles.join(', ') : totalSites + ' 处字面；模块根目录=ok')
+ })
+ check('dshmarket lib 语法正常', () => {
+   const libDir = join(ROOT, 'home/profiles/node_modules/dshmarket/lib')
+@@ -182,8 +186,14 @@ check('drain 语义补丁已打（等待期不再冻结空闲会话）', () => {
+   const hasRelease = /this\.releaseAll\(\);\n\s+\/\/ The probe may still be refused/.test(src)
+   const hasBoundary = /const busyNow = unheld\.filter\(agent => agent\.status === 'running'\)/.test(src)
+   const hasGate = /active\.state === 'queued-for-mutation' \|\| active\.state === 'running'/.test(src)
+-  add('drain 语义补丁已打（等待期不再冻结空闲会话）', hunks >= 3 && hasRelease && hasBoundary && hasGate,
+-    '标记 ' + hunks + ' 处；D1释放=' + (hasRelease ? 'ok' : '缺') + ' D2边界=' + (hasBoundary ? 'ok' : '缺') + ' D3门控=' + (hasGate ? 'ok' : '缺'))
++  // dshmarket 1.88+ 上游已并入 #1095（等待期不占空闲 Agent）：此时只需 D3 门控（等待期新建会话不被占）
++  const upstream = /const busyNow = live\.some\(agent => agent\.status === 'running'\)/.test(src)
++    && /const busy = unheld\.some\(agent => agent\.status === 'running'\)/.test(src)
++  const ok = (hunks >= 3 && hasRelease && hasBoundary && hasGate) || (upstream && hasGate)
++  add('drain 语义补丁已打（等待期不再冻结空闲会话）', ok,
++    upstream
++      ? '上游 #1095 已含；D3门控=' + (hasGate ? 'ok' : '缺')
++      : '标记 ' + hunks + ' 处；D1释放=' + (hasRelease ? 'ok' : '缺') + ' D2边界=' + (hasBoundary ? 'ok' : '缺') + ' D3门控=' + (hasGate ? 'ok' : '缺'))
+ })
+ check('drain 等待期不冻结会话（selftest-drain）', () => {
+   const r = run([join(ROOT, 'tools/selftest-drain.mjs'), '--quiet'])
+@@ -392,7 +402,13 @@ check('便携脚本不再用 LOCALAPPDATA 拼 store/stage 路径（根目录 + t
+   walk(join(ROOT, 'tools'), 'tools/')
+   // 只豁免"清理子进程继承的环境变量名清单"这一种写法：里面是变量名，不是路径拼接。
+   // 纯注释行（rem / # / // / *）提到 old %LOCALAPPDATA% 属于说明文字，天然不算（见下面 commented 计数）。
+-  const ALLOW = [{ file: 'tools/shell-update.mjs', re: /^\s*for \(const k of \[[^\]]*LOCALAPPDATA/i }]
++  // Local enhancement: env.cmd redirects the child LOCALAPPDATA into the portable root.
++  // That is the opposite of composing a store/stage path from the host profile, so allow
++  // only this exact assignment; any other use in env.cmd still fails.
++  const ALLOW = [
++    { file: 'tools/shell-update.mjs', re: /^\s*for \(const k of \[[^\]]*LOCALAPPDATA/i },
++    { file: 'env.cmd', re: /^\s*set "LOCALAPPDATA=%ROOT%home\\AppData\\Local"\s*$/i },
++  ]
+   const hits = []
+   let allowed = 0
+   let commented = 0
